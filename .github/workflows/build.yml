@@ -8,12 +8,14 @@ on:
 permissions:
   contents: write
 
+env:
+  BUILD_NUMBER: ${{ github.run_number }}
+
+# The tests and the APK build run side by side. The download link needs both to pass.
 jobs:
-  build:
-    runs-on: ubuntu-latest
-    timeout-minutes: 40
-    env:
-      BUILD_NUMBER: ${{ github.run_number }}
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -23,27 +25,34 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "8.13"
-
       - name: Install Android SDK packages
         run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
-
       - name: Run tests
         run: gradle testDebugUnitTest --stacktrace
 
+  apk:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.13"
+      - name: Install Android SDK packages
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null || true
       - name: Build the APK
         run: gradle assembleDebug --stacktrace
-
       - name: Name the APK
         run: cp app/build/outputs/apk/debug/app-debug.apk BhoomiReel.apk
-
-      - name: Publish the download link
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: >
-          gh release create "build-${{ github.run_number }}" BhoomiReel.apk
-          --target "${{ github.sha }}"
-          --title "BhoomiReel test build ${{ github.run_number }}"
-          --notes "Open this page on an Android phone and tap BhoomiReel.apk to install."
+      - uses: actions/upload-artifact@v4
+        with:
+          name: apk
+          path: BhoomiReel.apk
+          if-no-files-found: error
 
       # Runs only after you add the four signing secrets. See README, "Play Store".
       - name: Build the Play Store file
@@ -62,3 +71,21 @@ jobs:
           name: play-store-aab
           path: app/build/outputs/bundle/release/*.aab
           if-no-files-found: ignore
+
+  publish:
+    needs: [test, apk]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: apk
+      - name: Publish the download link
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: >
+          gh release create "build-${{ github.run_number }}" BhoomiReel.apk
+          --target "${{ github.sha }}"
+          --title "BhoomiReel test build ${{ github.run_number }}"
+          --notes "Open this page on an Android phone and tap BhoomiReel.apk to install."
