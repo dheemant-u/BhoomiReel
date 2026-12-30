@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Change the app name here. It updates the launcher and every screen. -->
+    <string name="app_name">BhoomiReel</string>
+</resources>

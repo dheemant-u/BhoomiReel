@@ -1,0 +1,9 @@
+.gradle/
+build/
+.idea/
+local.properties
+*.iml
+.DS_Store
+# Never upload the Play Store signing key
+*.jks
+release.keystore
